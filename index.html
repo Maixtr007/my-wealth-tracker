@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="th" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Wealth Tracker V3 | Professional Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; font-family: 'Inter', 'Anuphan', sans-serif; }
+        .card-dark { background: #1e293b; border: 1px solid #334155; border-radius: 1rem; }
+        .input-dark { background: #0f172a; border: 1px solid #334155; color: white; padding: 0.6rem 1rem; border-radius: 0.5rem; font-size: 0.875rem; width: 100%; transition: border-color 0.2s; }
+        .input-dark:focus { border-color: #3b82f6; outline: none; }
+        .btn-gradient { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); transition: all 0.2s; font-weight: bold; }
+        .btn-gradient:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .nav-active { background: #334155; color: #60a5fa; border-left: 4px solid #3b82f6; }
+        .table-edit-input { background: #0f172a; border: 1px solid #334155; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; width: 100%; }
+        .table-edit-input:focus { border-color: #3b82f6; outline: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body class="antialiased">
+
+<div class="flex flex-col md:flex-row min-h-screen">
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 card-dark border-r border-slate-700 md:h-screen sticky top-0 z-50 rounded-none">
+        <div class="p-6">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <span class="w-8 h-8 bg-blue-600 rounded flex items-center justify-center">EW</span> 
+                ELITE WEALTH
+            </h1>
+        </div>
+        <nav class="mt-4 space-y-1 px-4 text-sm">
+            <button onclick="showTab('dashboard')" id="btn-dashboard" class="w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-all nav-active"><span>📊</span> ภาพรวมระบบ</button>
+            <button onclick="showTab('debt')" id="btn-debt" class="w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-all text-slate-400 hover:bg-slate-800"><span>💳</span> หนี้สิน/ผ่อนชำระ</button>
+            <button onclick="showTab('invest')" id="btn-invest" class="w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-all text-slate-400 hover:bg-slate-800"><span>📈</span> ลงทุน & ออมเงิน</button>
+        </nav>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 p-4 md:p-8 overflow-y-auto pb-24">
+        <!-- Summary Stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="card-dark p-5">
+                <p class="text-[10px] text-slate-400 uppercase font-bold">Balance คงเหลือ</p>
+                <h3 class="text-2xl font-bold" id="stat-balance">฿0.00</h3>
+            </div>
+            <div class="card-dark p-5 border-l-4 border-emerald-500">
+                <p class="text-[10px] text-slate-400 uppercase font-bold text-emerald-500">รายรับเดือนนี้</p>
+                <h3 class="text-2xl font-bold" id="stat-income">฿0.00</h3>
+            </div>
+            <div class="card-dark p-5 border-l-4 border-rose-500">
+                <p class="text-[10px] text-slate-400 uppercase font-bold text-rose-500">รายจ่ายเดือนนี้</p>
+                <h3 class="text-2xl font-bold" id="stat-expense">฿0.00</h3>
+            </div>
+            <div class="card-dark p-5 border-l-4 border-blue-500">
+                <p class="text-[10px] text-slate-400 uppercase font-bold text-blue-500">หนี้คงเหลือรวม</p>
+                <h3 class="text-2xl font-bold" id="stat-debt">฿0.00</h3>
+            </div>
+        </div>
+
+        <!-- Tab: Dashboard -->
+        <div id="tab-dashboard" class="space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Input Form -->
+                <div class="card-dark p-6 h-fit">
+                    <h3 class="font-bold mb-6">🖊️ บันทึกรายการ</h3>
+                    <form id="record-form" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-[10px] uppercase text-slate-500 font-bold block mb-1">วันที่</label>
+                                <input type="date" id="input-date" class="input-dark">
+                            </div>
+                            <div>
+                                <label class="text-[10px] uppercase text-slate-500 font-bold block mb-1">ประเภท</label>
+                                <select id="input-type" class="input-dark" onchange="toggleSubCategories()">
+                                    <option value="income">💰 รายรับ (Income)</option>
+                                    <option value="expense">💸 รายจ่ายทั่วไป (Expense)</option>
+                                    <option value="installment">💳 ผ่อนชำระ (Installment)</option>
+                                    <option value="invest">📈 เงินลงทุน (Investment)</option>
+                                    <option value="savings">🏦 เงินออม (Savings)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="sub-cat-box" class="hidden">
+                            <label class="text-[10px] uppercase text-slate-500 font-bold block mb-1">หมวดหมู่ย่อย</label>
+                            <select id="input-sub" class="input-dark"></select>
+                        </div>
+                        <div>
+                            <label class="text-[10px] uppercase text-slate-500 font-bold block mb-1">จำนวนเงิน (฿)</label>
+                            <input type="number" id="input-amount" class="input-dark text-lg font-bold" placeholder="0.00" step="0.01" required>
+                        </div>
+                        <div>
+                            <label class="text-[10px] uppercase text-slate-500 font-bold block mb-1">รายละเอียด/โน้ต</label>
+                            <input type="text" id="input-note" class="input-dark" placeholder="ระบุรายละเอียด">
+                        </div>
+                        <button type="submit" class="btn-gradient w-full py-3 rounded-lg text-white">บันทึกรายการ</button>
+                    </form>
+                </div>
+                <!-- Trends -->
+                <div class="lg:col-span-2 card-dark p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="font-bold">Wealth Trends</h3>
+                        <select id="chart-range" class="input-dark w-40 text-xs" onchange="renderTrendChart()">
+                            <option value="3">ย้อนหลัง 3 เดือน</option>
+                            <option value="6">ย้อนหลัง 6 เดือน</option>
+                            <option value="12" selected>ย้อนหลัง 12 เดือน</option>
+                        </select>
+                    </div>
+                    <div class="h-72"><canvas id="trendChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="card-dark overflow-hidden">
+                <div class="p-6 bg-slate-800/30 border-b border-slate-700 flex justify-between items-center">
+                    <h3 class="font-bold">รายการล่าสุด</h3>
+                    <p class="text-[10px] text-slate-500 uppercase">แก้ไขข้อมูลโดยตรงในช่องป้อนข้อมูลข้างล่าง</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-800/50 text-slate-400 text-[10px] uppercase font-bold">
+                            <tr>
+                                <th class="px-6 py-4">วันที่</th>
+                                <th class="px-6 py-4">หมวดหมู่</th>
+                                <th class="px-6 py-4">รายละเอียด</th>
+                                <th class="px-6 py-4">จำนวนเงิน</th>
+                                <th class="px-6 py-4 text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table" class="divide-y divide-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Debt -->
+        <div id="tab-debt" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="card-dark p-6">
+                    <h3 class="font-bold mb-4">💳 ลงทะเบียนหนี้สินใหม่</h3>
+                    <form id="debt-form" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="text" id="d-name" class="input-dark" placeholder="ชื่อรายการ (เช่น ผ่อน iPhone)" required>
+                            <select id="d-type" class="input-dark">
+                                <option value="Credit Card">💳 บัตรเครดิต</option>
+                                <option value="Car Loan">🚗 ผ่อนรถ</option>
+                                <option value="Personal Loan">🏠 สินเชื่อบ้าน/ส่วนบุคคล</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-3 gap-4">
+                            <div>
+                                <label class="text-[10px] text-slate-500 block mb-1 uppercase font-bold">ยอดหนี้ทั้งหมด</label>
+                                <input type="number" id="d-total" class="input-dark" step="0.01" placeholder="0" required>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-500 block mb-1 uppercase font-bold">จำนวนงวดทั้งหมด</label>
+                                <input type="number" id="d-months" class="input-dark" placeholder="เช่น 10" required>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-500 block mb-1 uppercase font-bold">ผ่อนมาแล้ว (งวด)</label>
+                                <input type="number" id="d-paid-months" class="input-dark" value="0">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-gradient w-full py-2 rounded-lg text-sm">เพิ่มรายการหนี้สิน</button>
+                    </form>
+                </div>
+                <div class="card-dark p-6 flex flex-col justify-center text-center">
+                    <p class="text-xs text-slate-500 uppercase font-bold mb-2">หนี้สินคงเหลือรวมทุกรายการ</p>
+                    <h2 class="text-5xl font-bold text-rose-500 mb-4" id="debt-global-sum">฿0.00</h2>
+                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                        <div id="debt-progress-bar" class="bg-blue-500 h-full transition-all duration-1000"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="debt-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+
+        <!-- Tab: Invest -->
+        <div id="tab-invest" class="hidden space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="space-y-6">
+                    <!-- Available Box -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card-dark p-4 bg-emerald-900/10 border-emerald-500/20">
+                            <p class="text-[10px] text-emerald-500 uppercase font-bold mb-1">Available to Invest</p>
+                            <h4 class="text-lg font-bold" id="stat-avail-invest">฿0.00</h4>
+                        </div>
+                        <div class="card-dark p-4 bg-blue-900/10 border-blue-500/20">
+                            <p class="text-[10px] text-blue-500 uppercase font-bold mb-1">Available to Save</p>
+                            <h4 class="text-lg font-bold" id="stat-avail-savings">฿0.00</h4>
+                        </div>
+                    </div>
+                    <!-- Allocation Form -->
+                    <div class="card-dark p-6">
+                        <h3 class="font-bold mb-4">🎯 จัดสรรเงิน (Allocation)</h3>
+                        <form id="alloc-form" class="space-y-4">
+                            <select id="a-source" class="input-dark">
+                                <option value="invest">จัดสรรจากเงินลงทุน</option>
+                                <option value="savings">จัดสรรจากเงินออม</option>
+                            </select>
+                            <select id="a-type" class="input-dark">
+                                <option value="Thai Stock">📈 หุ้นไทย</option>
+                                <option value="Foreign Stock">🌎 หุ้นต่างประเทศ</option>
+                                <option value="Mutual Fund">🏢 กองทุนรวม</option>
+                                <option value="Crypto">🪙 คริปโต</option>
+                                <option value="Emergency Fund">🛡️ เงินออมสำรอง</option>
+                                <option value="Target Savings">🎯 ออมตามเป้าหมาย</option>
+                            </select>
+                            <input type="text" id="a-name" class="input-dark" placeholder="ชื่อหุ้น/กองทุน/เป้าหมาย">
+                            <input type="number" id="a-amount" class="input-dark" step="0.01" placeholder="จำนวนเงิน">
+                            <button type="submit" class="btn-gradient w-full py-2 rounded-lg">ยืนยันการจัดสรร</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="lg:col-span-2 card-dark p-8 flex flex-col items-center">
+                    <h3 class="font-bold mb-4 self-start">Portfolio Structure</h3>
+                    <div class="flex-1 w-full max-w-sm flex items-center justify-center">
+                        <canvas id="investDonut"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="card-dark overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-800/50 text-slate-400 text-[10px] uppercase font-bold">
+                        <tr><th class="px-6 py-4">Asset Type</th><th class="px-6 py-4">Name</th><th class="px-6 py-4 text-right">Value</th><th class="px-6 py-4"></th></tr>
+                    </thead>
+                    <tbody id="asset-list" class="divide-y divide-slate-700"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    // Configuration & Data
+    const EXP_CATS = [
+        "🍱 อาหาร/เครื่องดื่ม", "🧾 ชำระบิล", "🚗 ค่าเดินทาง", "💄 ความสวยความงาม", 
+        "🛍️ Shopping", "🧼 ของใช้ในบ้าน", "🏧 ถอนเงิน", "🏠 บ้าน/ที่อยู่อาศัย", 
+        "🎁 ของขวัญ", "⚙️ อื่นๆ"
+    ];
+    
+    let records = JSON.parse(localStorage.getItem('ew_records_v4')) || [];
+    let debts = JSON.parse(localStorage.getItem('ew_debts_v4')) || [];
+    let allocations = JSON.parse(localStorage.getItem('ew_alloc_v4')) || [];
+    let charts = {};
+
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwc8-iHJEMUNwiouaQY7R-emmquEtHj2ZuZdPR5MjzI6WP53sd92N2Ngoux6dBiCMMrZA/exec";
+
+async function save() {
+    localStorage.setItem('ew_records_v4', JSON.stringify(records));
+    localStorage.setItem('ew_debts_v4', JSON.stringify(debts));
+    localStorage.setItem('ew_alloc_v4', JSON.stringify(allocations));
+
+
+    try {
+        console.log("กำลังส่งข้อมูลไป Google Sheets...");
+        await fetch(GOOGLE_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors', 
+            cache: 'no-cache',
+            body: JSON.stringify({
+                action: "syncAll",
+                records: records,
+                debts: debts,
+                allocations: allocations
+            })
+        });
+        console.log("ส่งข้อมูลสำเร็จ (Synced)");
+    } catch (error) {
+        console.error("เกิดข้อผิดพลาดในการเชื่อมต่อ:", error);
+    }
+}
+    // Default Date
+    document.getElementById('input-date').valueAsDate = new Date();
+
+    function showTab(id) {
+        ['dashboard', 'debt', 'invest'].forEach(t => {
+            document.getElementById(`tab-${t}`).classList.add('hidden');
+            document.getElementById(`btn-${t}`).classList.remove('nav-active');
+            document.getElementById(`btn-${t}`).classList.add('text-slate-400');
+        });
+        document.getElementById(`tab-${id}`).classList.remove('hidden');
+        document.getElementById(`btn-${id}`).classList.add('nav-active');
+        updateUI();
+    }
+
+    function toggleSubCategories() {
+        const type = document.getElementById('input-type').value;
+        const box = document.getElementById('sub-cat-box');
+        const select = document.getElementById('input-sub');
+        box.classList.add('hidden');
+        select.innerHTML = '';
+
+        if (type === 'expense') {
+            box.classList.remove('hidden');
+            EXP_CATS.forEach(c => select.innerHTML += `<option value="${c}">${c}</option>`);
+        } else if (type === 'installment') {
+            box.classList.remove('hidden');
+            debts.forEach(d => select.innerHTML += `<option value="${d.id}">${d.name}</option>`);
+        }
+    }
+
+    // Records Logic
+    document.getElementById('record-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        records.push({
+            id: Date.now(),
+            date: document.getElementById('input-date').value,
+            type: document.getElementById('input-type').value,
+            sub: document.getElementById('input-sub').value,
+            amount: parseFloat(document.getElementById('input-amount').value),
+            note: document.getElementById('input-note').value
+        });
+        save(); this.reset(); document.getElementById('input-date').valueAsDate = new Date(); updateUI();
+    });
+
+    function deleteRecord(id) {
+        records = records.filter(r => r.id !== id);
+        save(); updateUI();
+    }
+
+    function editRecord(id, field, value) {
+        const idx = records.findIndex(r => r.id === id);
+        if(idx !== -1) {
+            records[idx][field] = (field === 'amount') ? parseFloat(value || 0) : value;
+            save(); updateUI();
+        }
+    }
+
+    // Debt Logic
+    document.getElementById('debt-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const total = parseFloat(document.getElementById('d-total').value);
+        const months = parseInt(document.getElementById('d-months').value);
+        const paidMonths = parseInt(document.getElementById('d-paid-months').value);
+        const monthly = total / months;
+        
+        debts.push({
+            id: 'debt-' + Date.now(),
+            name: document.getElementById('d-name').value,
+            type: document.getElementById('d-type').value,
+            total: total,
+            months: months,
+            initialPaidAmount: monthly * paidMonths, // ยอดที่จ่ายไปก่อนเริ่มใช้ App
+            initialPaidMonths: paidMonths
+        });
+        save(); this.reset(); updateUI();
+    });
+
+    // Alloc Logic
+    document.getElementById('alloc-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        allocations.push({
+            id: Date.now(),
+            source: document.getElementById('a-source').value,
+            type: document.getElementById('a-type').value,
+            name: document.getElementById('a-name').value,
+            amount: parseFloat(document.getElementById('a-amount').value)
+        });
+        save(); this.reset(); updateUI();
+    });
+
+    function deleteAlloc(id) {
+        allocations = allocations.filter(a => a.id !== id);
+        save(); updateUI();
+    }
+
+    // UI & Charts
+    function updateUI() {
+        const thisMonth = new Date().toISOString().slice(0, 7);
+        
+        const incAll = records.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+        const expAll = records.filter(r => r.type === 'expense' || r.type === 'installment').reduce((s, r) => s + r.amount, 0);
+        const savTotal = records.filter(r => r.type === 'savings').reduce((s, r) => s + r.amount, 0);
+        const invTotal = records.filter(r => r.type === 'invest').reduce((s, r) => s + r.amount, 0);
+
+        const incM = records.filter(r => r.date.startsWith(thisMonth) && r.type === 'income').reduce((s, r) => s + r.amount, 0);
+        const expM = records.filter(r => r.date.startsWith(thisMonth) && (r.type === 'expense' || r.type === 'installment')).reduce((s, r) => s + r.amount, 0);
+
+        // Update Stats
+        document.getElementById('stat-balance').innerText = `฿${(incAll - expAll - savTotal - invTotal).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        document.getElementById('stat-income').innerText = `฿${incM.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        document.getElementById('stat-expense').innerText = `฿${expM.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+
+        // Available to allocate
+        const allocatedInvest = allocations.filter(a => a.source === 'invest').reduce((s, a) => s + a.amount, 0);
+        const allocatedSavings = allocations.filter(a => a.source === 'savings').reduce((s, a) => s + a.amount, 0);
+        document.getElementById('stat-avail-invest').innerText = `฿${(invTotal - allocatedInvest).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        document.getElementById('stat-avail-savings').innerText = `฿${(savTotal - allocatedSavings).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+
+        renderHistory();
+        renderTrendChart();
+        renderDebtUI();
+        renderInvestUI();
+    }
+
+    function renderHistory() {
+        const table = document.getElementById('history-table');
+        const sorted = [...records].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 15);
+        
+        table.innerHTML = sorted.map(r => `
+            <tr class="hover:bg-slate-800/30 transition-all">
+                <td class="px-6 py-3">
+                    <input type="date" class="table-edit-input" value="${r.date}" onchange="editRecord(${r.id}, 'date', this.value)">
+                </td>
+                <td class="px-6 py-3">
+                    <span class="text-[10px] font-bold ${getBadge(r.type)} px-2 py-0.5 rounded uppercase">${r.type}</span>
+                    <div class="text-[9px] text-slate-500 mt-1">${r.sub || ''}</div>
+                </td>
+                <td class="px-6 py-3">
+                    <input type="text" class="table-edit-input" value="${r.note}" onchange="editRecord(${r.id}, 'note', this.value)">
+                </td>
+                <td class="px-6 py-3">
+                    <input type="number" class="table-edit-input font-bold" step="0.01" value="${r.amount}" onchange="editRecord(${r.id}, 'amount', this.value)">
+                </td>
+                <td class="px-6 py-3 text-center">
+                    <button onclick="deleteRecord(${r.id})" class="text-slate-600 hover:text-rose-500 font-bold transition-colors">✕</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function renderTrendChart() {
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        const range = parseInt(document.getElementById('chart-range').value);
+        const labels = []; const incs = []; const exps = []; const nets = [];
+        
+        for(let i=range-1; i>=0; i--) {
+            const d = new Date(); d.setMonth(d.getMonth()-i);
+            const m = d.toISOString().slice(0,7);
+            labels.push(m);
+            const iVal = records.filter(r => r.date.startsWith(m) && r.type === 'income').reduce((s,r) => s+r.amount, 0);
+            const eVal = records.filter(r => r.date.startsWith(m) && (r.type === 'expense' || r.type === 'installment')).reduce((s,r) => s+r.amount, 0);
+            const sVal = records.filter(r => r.date.startsWith(m) && (r.type === 'savings' || r.type === 'invest')).reduce((s,r) => s+r.amount, 0);
+            incs.push(iVal);
+            exps.push(eVal);
+            nets.push(sVal);
+        }
+
+        if(charts.trend) charts.trend.destroy();
+        charts.trend = new Chart(ctx, {
+            type: 'bar',
+            data: { 
+                labels, 
+                datasets: [
+                    { label:'Income', data:incs, backgroundColor:'#10b981', borderRadius: 4 },
+                    { label:'Expense', data:exps, backgroundColor:'#f43f5e', borderRadius: 4 },
+                    { label:'Invest/Save', data:nets, backgroundColor:'#3b82f6', borderRadius: 4 }
+                ] 
+            },
+            options: { 
+                responsive:true, 
+                maintainAspectRatio:false, 
+                scales:{
+                    x:{ grid:{display:false}, ticks:{color:'#64748b'} }, 
+                    y:{ grid:{color:'#334155'}, ticks:{color:'#64748b'} }
+                }, 
+                plugins:{ legend:{ labels:{ color:'#94a3b8', font:{size:10} } } } 
+            }
+        });
+    }
+
+    function renderDebtUI() {
+        const list = document.getElementById('debt-list');
+        let globalRemaining = 0;
+        let globalOriginalTotal = 0;
+        
+        list.innerHTML = debts.map(d => {
+            const paidByRecords = records.filter(r => r.type === 'installment' && r.sub == d.id).reduce((s,r) => s+r.amount, 0);
+            const currentPaidTotal = d.initialPaidAmount + paidByRecords; // รวมยอดเก่า + ยอดใหม่
+            const remaining = d.total - currentPaidTotal;
+            const monthly = d.total / d.months;
+            const monthsLeft = Math.ceil(remaining / monthly);
+            const progress = (currentPaidTotal / d.total) * 100;
+            
+            globalRemaining += remaining;
+            globalOriginalTotal += d.total;
+
+            return `
+                <div class="card-dark p-5 relative overflow-hidden group">
+                    <div class="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+                    <button onclick="removeDebt('${d.id}')" class="absolute top-4 right-4 text-slate-600 hover:text-white">✕</button>
+                    <p class="text-[9px] font-bold text-blue-400 uppercase">${d.type}</p>
+                    <h4 class="font-bold text-lg mb-1">${d.name}</h4>
+                    <p class="text-xs text-slate-500 mb-4">งวดละ: ฿${monthly.toLocaleString()} | เหลืออีก ${monthsLeft} เดือน</p>
+                    <div class="flex justify-between text-[10px] mb-1 font-bold">
+                        <span>ชำระแล้ว: ฿${currentPaidTotal.toLocaleString()}</span>
+                        <span>ยอดเต็ม: ฿${d.total.toLocaleString()}</span>
+                    </div>
+                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden mb-4">
+                        <div class="bg-blue-500 h-full transition-all duration-1000" style="width: ${progress}%"></div>
+                    </div>
+                    <div class="bg-slate-800/50 p-3 rounded-lg flex justify-between items-center">
+                        <span class="text-xs text-slate-400 uppercase font-bold">หนี้คงเหลือ</span>
+                        <span class="font-bold text-rose-500 text-lg">฿${remaining.toLocaleString()}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        document.getElementById('stat-debt').innerText = `฿${globalRemaining.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        document.getElementById('debt-global-sum').innerText = `฿${globalRemaining.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        const overallProgress = globalOriginalTotal > 0 ? ((globalOriginalTotal - globalRemaining) / globalOriginalTotal) * 100 : 0;
+        document.getElementById('debt-progress-bar').style.width = overallProgress + '%';
+    }
+
+    function removeDebt(id) {
+        if(confirm('การลบรายการหนี้จะทำให้บันทึกผ่อนชำระเดิมไม่เชื่อมโยง ยืนยัน?')) {
+            debts = debts.filter(d => d.id !== id);
+            save(); updateUI();
+        }
+    }
+
+    function renderInvestUI() {
+        const table = document.getElementById('asset-list');
+        const groups = {};
+        allocations.forEach(a => groups[a.type] = (groups[a.type] || 0) + a.amount);
+
+        table.innerHTML = allocations.map(a => `
+            <tr class="hover:bg-slate-800/30">
+                <td class="px-6 py-3 font-bold text-blue-400 text-xs">${getEmoji(a.type)} ${a.type}</td>
+                <td class="px-6 py-3 font-medium text-slate-300">${a.name}</td>
+                <td class="px-6 py-3 text-right font-bold text-white">฿${a.amount.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                <td class="px-6 py-3 text-center"><button onclick="deleteAlloc(${a.id})" class="text-slate-600 hover:text-white">✕</button></td>
+            </tr>
+        `).join('');
+
+        const ctx = document.getElementById('investDonut').getContext('2d');
+        if(charts.invest) charts.invest.destroy();
+        
+        const labels = Object.keys(groups);
+        const data = Object.values(groups);
+
+        charts.invest = new Chart(ctx, {
+            type: 'doughnut',
+            data: { 
+                labels, 
+                datasets: [{ 
+                    data, 
+                    backgroundColor: ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#6366f1'],
+                    borderWidth: 0,
+                    hoverOffset: 10
+                }] 
+            },
+            options: { 
+                cutout:'75%', 
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins:{
+                    legend:{
+                        position:'bottom', 
+                        labels:{ color:'#94a3b8', boxWidth:8, padding: 20, font:{size:10, family: 'Anuphan'} }
+                    }
+                }
+            }
+        });
+    }
+
+    function getBadge(t) {
+        const map = { income:'bg-emerald-500/20 text-emerald-500', expense:'bg-rose-500/20 text-rose-500', installment:'bg-amber-500/20 text-amber-500', invest:'bg-blue-500/20 text-blue-500', savings:'bg-slate-500/20 text-slate-400' };
+        return map[t] || '';
+    }
+
+    function getEmoji(t) {
+        const map = { 'Thai Stock':'📈', 'Foreign Stock':'🌎', 'Mutual Fund':'🏢', 'Crypto':'🪙', 'Emergency Fund':'🛡️', 'Target Savings':'🎯' };
+        return map[t] || '💰';
+    }
+
+    // Init
+    updateUI();
+    toggleSubCategories(); // Initial load
+</script>
+</body>
+</html>
